@@ -102,8 +102,10 @@ def run_suite(builder, folder, bonus_builder=None, seed=42, timeout=10, steps=No
 		program, _ = programs.get(42)
 		if program is None:
 			return MALLOC_FAILURES
-		out = parse(run_program(program, [*lang, "lines", str(paths["few_lines"])], timeout=timeout).stdout)
-		return max(1, min(MALLOC_FAILURES, out.stats.get("mallocs", MALLOC_FAILURES)))
+		run = run_program(program, [*lang, "lines", str(paths["few_lines"])], timeout=timeout)
+		if run.too_long:
+			return MALLOC_FAILURES
+		return max(1, min(MALLOC_FAILURES, parse(run.stdout).stats.get("mallocs", MALLOC_FAILURES)))
 
 	def cases(step):
 		if step == "lines":

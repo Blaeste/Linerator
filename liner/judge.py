@@ -8,6 +8,7 @@ and INFO (an undefined case) are not counted.
 from dataclasses import dataclass, field
 
 from liner.i18n import t
+from liner.run import too_long_text
 
 @dataclass
 class Result:
@@ -91,6 +92,8 @@ def problem(name, run, timeout, buffer_size=None):
 	result = lambda status, detail: (Result(name, status, detail, run.ms), None)  # noqa: E731
 	if run.failed:
 		return result("CRASH", t("could not start: {error}", error=run.failed))
+	if run.too_long:
+		return result("FAIL", too_long_text(run.too_long))
 	if run.timed_out:
 		return result("TIMEOUT", t("more than {seconds} s", seconds=timeout))
 	if run.signal:
