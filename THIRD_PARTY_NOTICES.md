@@ -1,6 +1,8 @@
 # Third-party notices
 
-Linerator is the work of its author, except for what this file lists.
+Linerator is under the MIT license, in [LICENSE](LICENSE), except for what this
+file lists: the parts from francinette keep its MIT license, given below, and
+the libraries in `vendor/` keep their own licenses.
 
 ## francinette
 
