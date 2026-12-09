@@ -3,11 +3,12 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from liner.build import Builder
 from liner.files import contents, lines_of, write_files
-from liner.judge import Result, interleave, judge_lines, parse
-from liner.run import run_program
+from liner.judge import Result, interleave, judge_info, judge_lines, parse
+from liner.run import Run, run_program, too_long_text
 from liner.suite import MALLOC_FAILURES, judge_all, planned, run_suite
 from tests.fakes import make_project
 
@@ -156,6 +157,19 @@ class TestBrokenFakes(SuiteTestCase):
 		results = self.results("unterminated", steps=("lines",))
 		self.assertEqual(results["buffer_42/few_lines"].status, "OOB")
 		self.assertEqual(results["buffer_1/few_lines"].status, "OOB")
+
+	@mock.patch("liner.run.MAX_OUTPUT", 1 << 16)
+	def test_an_empty_line_for_ever_is_too_much_output(self):
+		"""An empty line instead of NULL at the end: the test program prints for ever, and is stopped at once."""
+		results = self.results("empty_at_the_end", steps=("stdin",))
+		self.assertEqual({result.status for result in results.values()}, {"FAIL"})
+		self.assertEqual({result.detail for result in results.values()}, {too_long_text(1 << 16)})
+		self.assertLess(max(result.ms for result in results.values()), 5000)
+
+	def test_too_much_output_is_never_judged(self):
+		run = Run(b"L 1\nx\n" * 10, too_long=1 << 16)
+		self.assertEqual(judge_lines("buffer_42/few_lines", run, [b"x"] * 10).status, "FAIL")
+		self.assertEqual(judge_info("info/x", run).detail, "FAIL: " + too_long_text(1 << 16))
 
 class TestAStash(SuiteTestCase):
 	"""A get_next_line that keeps a block from malloc between calls, like most of them do."""

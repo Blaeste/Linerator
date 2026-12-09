@@ -86,6 +86,8 @@
  "missing: {files}": "manquant : {files}",
  "missing: {sections}": "manquant : {sections}",
  "more than {seconds} s": "plus de {seconds} s",
+ "output over {size}, stopped": "plus de {size} en sortie : arrêté",
+ "{count} MB": "{count} Mo",
  "nm cannot read the object files": "nm ne lit pas les fichiers objets",
  "no README.md": "pas de README.md",
  "no bonus file": "pas de fichier bonus",

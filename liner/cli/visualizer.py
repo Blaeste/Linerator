@@ -21,7 +21,7 @@ from textual.widgets import Static
 from liner.build import Builder
 from liner.i18n import N_, language, t
 from liner.judge import ENDS, parse, shown
-from liner.run import run_program
+from liner.run import run_program, too_long_text
 from liner.trace import SAMPLES, SIZES, layout, shown_byte, steps, zone
 
 ZONES = {
@@ -138,10 +138,13 @@ class VisualizerScreen(Screen):
 		path.write_bytes(SAMPLES[sample][1])
 		lang = ["--lang", "fr"] if language() == "fr" else []
 		run = run_program(program, [*lang, "trace", str(path)], timeout=self.timeout)
-		out = parse(run.stdout)
+		# Too much output is never read.
+		out = parse(b"" if run.too_long else run.stdout)
 		problem = None
 		if run.failed:
 			problem = t("could not start: {error}", error=run.failed)
+		elif run.too_long:
+			problem = too_long_text(run.too_long)
 		elif run.timed_out:
 			problem = t("more than {seconds} s", seconds=self.timeout)
 		elif run.signal:

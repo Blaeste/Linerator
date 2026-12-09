@@ -7,7 +7,8 @@
 **   9 keeps a block from malloc between calls (a stash), freed when it returns NULL
 **   10 like 9, but loses the stash without free() when NULL comes from an error
 **   11 a buffer of BUFFER_SIZE + 1 from malloc at each call
-**   12 a line without its terminator in a bigger block */
+**   12 a line without its terminator in a bigger block
+**   13 an empty line instead of NULL at the end, for ever */
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -152,6 +153,12 @@ char	*get_next_line(int fd)
 	if (len == 0)
 	{
 		free(line);
+#if FAKE_MODE == 13
+		line = malloc(1);
+		if (line)
+			line[0] = '\0';
+		return (line);
+#endif
 #if FAKE_MODE == 9 || FAKE_MODE == 10
 		return (drop(&stash[fd], 0));
 #else
