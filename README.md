@@ -151,3 +151,9 @@ into `vendor/` (see [vendor/README.md](vendor/README.md)); the core (`liner/` ou
 library only. The plan, in French, is in [docs/plans/linerator.md](docs/plans/linerator.md).
 
 Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Linerator is under the MIT license: see [LICENSE](LICENSE). What keeps its own license is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): the parts from francinette (MIT) and the libraries
+in `vendor/`.
