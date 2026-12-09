@@ -10,4 +10,5 @@ ROOT=$(dirname -- "$(readlink -f -- "$0")")
 PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
 
+# A python3 older than 3.10 is told so in one line, by liner/__main__.py.
 exec python3 -m liner "$@"
