@@ -1,9 +1,13 @@
 """The project: its files at the root, the header, the build with and without BUFFER_SIZE, what is forbidden."""
 
+import os
+import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from liner.project import Workspace, check_project
 from tests.fakes import make_project
@@ -143,6 +147,151 @@ class TestTheReadme(ProjectTestCase):
 		checks = self.checks_with(readme)
 		self.assertEqual(checks["readme.ai"].status, "WARN")
 		self.assertEqual(checks["readme.algorithm"].status, "WARN")
+
+GOOD = "int\tmain(void)\n{\n\treturn (0);\n}\n"
+BAD = "/* BAD_NORM */\n" + GOOD
+# A fake norminette: Error! for each file that holds BAD_NORM, OK! for the others; the files given, in a log.
+JUDGE = """#!/bin/sh
+code=0
+for file in "$@"; do
+	echo "$file" >> "LOG"
+	if grep -q BAD_NORM "$file"; then echo "$file: Error!"; code=1; else echo "$file: OK!"; fi
+done
+exit $code
+"""
+GIT_LABEL = "Norminette on the .c and .h files git would push"
+ALL_LABEL = "Norminette on all the .c and .h files"
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class TestTheNormOfWhatGitWouldPush(ProjectTestCase):
+	"""In a git repository, the norm of the files git would push only; without git, of every .c and .h."""
+	name = "get_next_line"
+
+	def setUp(self):
+		super().setUp()
+		self.folder = self.folder.resolve()
+		# git reads neither the config of the user nor a repository above the folder of the test.
+		patcher = mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+			"XDG_CONFIG_HOME": str(self.folder), "GIT_CEILING_DIRECTORIES": str(self.folder)})
+		patcher.start()
+		self.addCleanup(patcher.stop)
+		for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+			os.environ.pop(name, None)
+
+	def tree(self, files, inside=""):
+		"""A project with `files` ({path: text}), in self.folder/<inside>/<name>."""
+		project = self.folder / inside / self.name
+		for name, text in files.items():
+			(project / name).parent.mkdir(parents=True, exist_ok=True)
+			(project / name).write_text(text)
+		return project
+
+	def git(self, folder, *args):
+		subprocess.run(["git", "-C", str(folder), "-c", "user.name=test", "-c", "user.email=test@example.com",
+			"-c", "protocol.file.allow=always", *args], check=True, capture_output=True)
+
+	def norm(self, project):
+		"""The norm check, and the files the norminette was given, relative to the copy."""
+		log = self.folder / "checked"
+		norminette = self.folder / "norminette"
+		norminette.write_text(JUDGE.replace("LOG", str(log)))
+		norminette.chmod(norminette.stat().st_mode | stat.S_IXUSR)
+		workspace = Workspace(project)
+		self.addCleanup(workspace.cleanup)
+		check = {item.key: item for item in check_project(workspace, norminette=str(norminette)).checks}["norm"]
+		lines = log.read_text().splitlines() if log.exists() else []
+		return check, sorted(Path(line).relative_to(workspace.path).as_posix() for line in lines)
+
+	def test_an_ignored_file_is_not_checked(self):
+		project = self.tree({"main.c": GOOD, "header.h": GOOD, ".gitignore": "test_main.c\nscratch/\n",
+			"test_main.c": BAD, "scratch/try.c": BAD, "scratch/try.h": BAD})
+		self.git(project, "init")
+		self.git(project, "add", "main.c", ".gitignore")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("OK", GIT_LABEL), check.detail)
+		self.assertEqual(checked, ["header.h", "main.c"])
+
+	def test_an_untracked_file_not_ignored_is_checked(self):
+		project = self.tree({"main.c": GOOD, "test_main.c": BAD})
+		self.git(project, "init")
+		self.git(project, "add", "main.c")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", GIT_LABEL))
+		self.assertIn("test_main.c: Error!", check.detail)
+		self.assertEqual(checked, ["main.c", "test_main.c"])
+
+	def test_a_tracked_file_is_checked_even_if_ignored(self):
+		project = self.tree({"main.c": GOOD, ".gitignore": "*_test.c\ngone.c\n", "main_test.c": BAD, "gone.c": GOOD})
+		self.git(project, "init")
+		self.git(project, "add", "-f", "main.c", "main_test.c", "gone.c")
+		# Tracked, but no longer there: never given to the norminette.
+		(project / "gone.c").unlink()
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", GIT_LABEL))
+		self.assertIn("main_test.c: Error!", check.detail)
+		self.assertEqual(checked, ["main.c", "main_test.c"])
+
+	def test_a_project_in_a_folder_of_a_repository(self):
+		project = self.tree({"main.c": GOOD, "tests/test.c": BAD}, inside="cursus")
+		(self.folder / "cursus" / ".gitignore").write_text(f"{self.name}/tests/\n")
+		(self.folder / "cursus" / "other").mkdir()
+		(self.folder / "cursus" / "other" / "other.c").write_text(BAD)
+		self.git(self.folder / "cursus", "init")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("OK", GIT_LABEL), check.detail)
+		self.assertEqual(checked, ["main.c"])
+
+	def test_a_repository_cloned_inside_is_not_checked(self):
+		project = self.tree({"main.c": GOOD, "some_tester/tester.c": BAD})
+		self.git(project / "some_tester", "init")
+		self.git(project / "some_tester", "add", "tester.c")
+		self.git(project, "init")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("OK", GIT_LABEL), check.detail)
+		self.assertEqual(checked, ["main.c"])
+
+	def test_the_files_of_a_submodule_are_checked(self):
+		library = self.folder / "library"
+		library.mkdir()
+		(library / "ft_lib.c").write_text(BAD)
+		self.git(library, "init")
+		self.git(library, "add", "ft_lib.c")
+		self.git(library, "commit", "-m", "library")
+		project = self.tree({"main.c": GOOD})
+		self.git(project, "init")
+		self.git(project, "submodule", "add", str(library), "lib")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", GIT_LABEL))
+		self.assertIn("lib/ft_lib.c: Error!", check.detail)
+		self.assertEqual(checked, ["lib/ft_lib.c", "main.c"])
+
+	def test_without_git_every_file_is_checked(self):
+		project = self.tree({"main.c": GOOD, ".gitignore": "test_main.c\n", "test_main.c": BAD,
+			"scratch/try.c": BAD, ".hidden/hidden.c": BAD})
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", ALL_LABEL))
+		self.assertIn("test_main.c: Error!", check.detail)
+		self.assertEqual(checked, ["main.c", "scratch/try.c", "test_main.c"])
+
+	def test_when_git_fails_every_file_is_checked(self):
+		project = self.tree({"main.c": GOOD, ".gitignore": "test_main.c\n", "test_main.c": BAD})
+		self.git(project, "init")
+		bin_folder = self.folder / "bin"
+		bin_folder.mkdir()
+		(bin_folder / "git").write_text("#!/bin/sh\necho 'fatal: detected dubious ownership' >&2\nexit 128\n")
+		(bin_folder / "git").chmod(0o755)
+		os.environ["PATH"] = f"{bin_folder}{os.pathsep}{os.environ['PATH']}"
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", ALL_LABEL))
+		self.assertEqual(checked, ["main.c", "test_main.c"])
+
+	def test_a_project_the_repository_ignores_whole_is_checked_whole(self):
+		project = self.tree({"main.c": GOOD, "test_main.c": BAD}, inside="home")
+		(self.folder / "home" / ".gitignore").write_text(f"{self.name}/\n")
+		self.git(self.folder / "home", "init")
+		check, checked = self.norm(project)
+		self.assertEqual((check.status, check.label), ("KO", ALL_LABEL))
+		self.assertEqual(checked, ["main.c", "test_main.c"])
 
 if __name__ == "__main__":
 	unittest.main()

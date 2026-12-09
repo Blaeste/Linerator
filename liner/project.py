@@ -308,15 +308,53 @@ def _readme(workspace, result):
 	result.add("readme.algorithm", group, t("The algorithm explained"), OK if algorithm else WARN,
 		"" if algorithm else t("the subject asks for a detailed explanation and justification of the algorithm"))
 
+# What would make git read another repository than the one of the folder (set in a git hook, say).
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
+
+def _pushed(folder, depth=0):
+	"""The files git would push from `folder`, relative to it: tracked, or untracked and not ignored, with those
+	of its submodules; None when git cannot tell (no git, not in a repository, unsafe, nothing listed)."""
+	env = {key: value for key, value in os.environ.items() if key not in GIT_REDIRECTS}
+	env.update(LC_ALL="C", LANG="C", GIT_OPTIONAL_LOCKS="0")
+	try:
+		done = subprocess.run(["git", "-C", str(folder), "ls-files", "-co", "--exclude-standard", "-z", "--", "."],
+			capture_output=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
+	except (OSError, subprocess.TimeoutExpired):
+		return None
+	names = [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
+	if done.returncode != 0 or not names:
+		return None
+	files = []
+	for name in names:
+		path = folder / name
+		if name.endswith("/"):
+			# A repository inside, never added (a tester cloned there): git would not push its files.
+			continue
+		if path.is_dir() and not path.is_symlink():
+			# A submodule: its own files.
+			inner = _pushed(path, depth + 1) if depth < 8 else None
+			files += [f"{name}/{inner_name}" for inner_name in inner or ()]
+		else:
+			files.append(name)
+	return files
+
 def _norm(workspace, result, norminette):
 	group = t("Norm")
-	label = t("Norminette on the .c and .h files")
 	command = shutil.which(norminette) or (norminette if os.access(norminette, os.X_OK) else None)
 	if command is None:
-		result.add("norm", group, label, SKIP, t("norminette not found"))
+		result.add("norm", group, t("Norminette on the .c and .h files"), SKIP, t("norminette not found"))
 		return
-	files = sorted(str(path) for path in workspace.path.rglob("*") if path.suffix in (".c", ".h")
-		and not any(part.startswith(".") for part in path.relative_to(workspace.path).parts))
+	# At 42 the norm is checked on the repository pushed: in a git repository, only what git would push.
+	pushed = _pushed(workspace.source)
+	if pushed is None:
+		label = t("Norminette on all the .c and .h files")
+		paths = (path.relative_to(workspace.path) for path in workspace.path.rglob("*"))
+	else:
+		label = t("Norminette on the .c and .h files git would push")
+		paths = (Path(name) for name in pushed)
+	# Only what was copied: never a file deleted since, nor a dot folder.
+	files = sorted({str(workspace.path / path) for path in paths if path.suffix in (".c", ".h")
+		and not any(part.startswith(".") for part in path.parts) and (workspace.path / path).is_file()})
 	if not files:
 		result.add("norm", group, label, SKIP, t("no file to check"))
 		return
