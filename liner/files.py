@@ -38,6 +38,7 @@ def contents(seed=42):
 BIG_FIRST_LINE = b"first line\n"
 
 # The file of the read error, then opened again (from the testers of francinette, fsoares, MIT).
+# What comes from francinette, and its license: THIRD_PARTY_NOTICES.md.
 READ_ERROR = b"aaaaaaaaaa\nbbbbbbbbbb\ncccccccccc\ndddddddddd\n"
 
 # The file closed between two calls: its second line is too long to be read already.

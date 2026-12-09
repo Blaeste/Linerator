@@ -132,7 +132,8 @@ not run. `suites` gives each suite its name in the language chosen and its row i
 Some cases come from other testers, with thanks:
 
 - the testers of [francinette](https://github.com/xicodomingues/francinette) (MIT, © 2021 Francisco), by fsoares: the file read up to a failed `read()` then opened again, and the lines around
-  `BUFFER_SIZE`;
+  `BUFFER_SIZE` (what exactly, and the license of francinette, are in
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md));
 - [gnlTester](https://github.com/Tripouille/gnlTester) by Tripouille: the idea of the files of 41, 42 and
   43 chars, and of empty lines in turn (no code copied).
 

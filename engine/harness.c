@@ -163,7 +163,8 @@ static void	read_closed(const char *path)
 }
 
 /* From the testers of francinette (fsoares, MIT): after a failed read(), the
-** static must be cleared, so that the file opened again is read from its start. */
+** static must be cleared, so that the file opened again is read from its start.
+** What comes from francinette, and its license: THIRD_PARTY_NOTICES.md. */
 static void	read_reopen(const char *path)
 {
 	int	fd;

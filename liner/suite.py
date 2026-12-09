@@ -21,6 +21,7 @@ from liner.run import run_program
 BUFFER_SIZES = (1, 2, 3, 5, 10, 42, 100, 1000, 9999, 10000000, None)
 STEPS = ("lines", "limits", "stdin", "fds", "read_errors", "malloc_failures", "read_little", "bonus", "info")
 # Lines around BUFFER_SIZE (from the testers of francinette, fsoares, MIT; and the files 41, 42, 43 of gnlTester).
+# What comes from francinette, and its license: THIRD_PARTY_NOTICES.md.
 LIMIT_SIZES = (10, 42)
 REOPEN_SIZES = (1, 42, 1000)
 STDIN_FILES = ("few_lines", "last_line_no_newline", "empty", "long_line", "many_lines")
