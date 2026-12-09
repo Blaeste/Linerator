@@ -1,14 +1,16 @@
 # Contributing to Linerator
 
-Linerator is a tester for the get_next_line project of 42. Bug reports, ideas and pull requests are welcome,
-in English or in French. By taking part, you agree to follow the [code of conduct](CODE_OF_CONDUCT.md).
+Thanks for your help. Linerator, a tester for the get_next_line project of 42, is a personal project: fixes and
+ideas are welcome as issues or pull requests, and the maintainer decides what goes in. Issues and pull requests
+may be written in English or French.
 
 ## Before you start
 
-- Open an issue first for anything big: a new check, a change in what passes or fails, a new option. A small
-  fix can go straight to a pull request.
-- A security problem goes through [SECURITY.md](SECURITY.md), never a public issue.
-- For a wrong verdict, give the command you ran, what Linerator said and what you expected.
+- For anything bigger than a small fix (a new check, a change in what passes or fails, a new option), open an
+  issue first, so we agree on it before you write code.
+- A wrong verdict: open an issue with the command you ran, what Linerator said, what you expected and what
+  `./linerator --version` prints.
+- A security problem: never in a public issue. See [SECURITY.md](SECURITY.md).
 
 ## Set up
 
@@ -18,37 +20,53 @@ cd linerator
 ./linerator --help
 ```
 
-Nothing to install: Python 3.10 or newer and `cc`. It runs on Linux and WSL. norminette is optional: without
-it, the norm is skipped.
+- You need Python 3.10 or newer and `cc`. It runs on Linux and WSL. With norminette installed, the norm is
+  checked too (it is skipped without it).
+- Nothing to install: the core (`liner/` outside `liner/cli/`) uses the standard library only, and the display
+  libraries are bundled in `vendor/`. Do not update or change `vendor/` in a pull request (see
+  [vendor/README.md](vendor/README.md)).
 
-The interface uses textual and rich, copied into `vendor/` (see [vendor/README.md](vendor/README.md)). Don't
-update `vendor/` in a pull request: open an issue instead. The core (`liner/` outside `cli/`) is standard
-library only, and must stay that way.
+## Check your change
 
-## Check before a pull request
-
-From the root of the repository:
+Run the tests from the root of the repository, on Python 3.10 and on a recent Python 3:
 
 ```sh
 python3 -W error::ResourceWarning -m unittest
-python3 -W error::ResourceWarning -m unittest tests.test_project    # one module
 ```
 
-Run them with Python 3.10 (the version of the campus machines) and with a recent 3.x. There is no CI: the
-tests are run by hand, so say in the pull request what you ran.
+To run one module only:
 
-## Rules of the repository
+```sh
+python3 -W error::ResourceWarning -m unittest tests.test_project
+```
 
-- Never commit a working get_next_line. The tests use a fake get_next_line that reads with stdio, which the
-  subject forbids (`tests/fakes/stdio_gnl.c`). A complete reference get_next_line stays on your machine, in
-  `selftest/`, which git ignores.
-- Never commit the subject PDF.
-- `--json` and `--stream` are read by [42pal](https://github.com/Blaeste/42pal) (`"format": 1`, the contract
-  of [libfterator](https://github.com/Blaeste/Libfterator)). A change there needs a matching change in 42pal.
-- The panel of the suites (`suites_panel` in `liner/cli/display.py`) is drawn the same way by 42pal
-  (`tester_panel` in `pal42/cli/display.py`), Pushterator and Printerator. Change all of them together.
-- Every text the user sees goes through `t()` and has its French in `liner/locales/fr.json`;
-  `tests/test_locales.py` checks it.
-- Small, focused commits in [Conventional Commits](https://www.conventionalcommits.org/), with a full
-  sentence that says the behavior, like `fix(engine): a read() made to fail keeps failing, and a failed
-  malloc reads on up to NULL`.
+If you changed a text Linerator prints, check that it has its translation:
+
+```sh
+python3 -m unittest tests.test_locales
+```
+
+There is no CI in this repository: the tests are run by hand, so say in the pull request what you ran.
+
+## Rules of the code base
+
+- **English output.** Everything Linerator prints is written in English in the code, through `t()`
+  (`liner/i18n.py`), and translated in `liner/locales/fr.json`. A new or changed text needs its French
+  translation: `tests/test_locales.py` fails until every text has one.
+- **No working get_next_line.** Never commit one: the tests use a fake get_next_line that reads with stdio,
+  which the subject forbids (`tests/fakes/stdio_gnl.c`). A complete reference get_next_line stays on your
+  machine, in `selftest/`, which git ignores.
+- **No subject PDF.** Never commit the subject of 42.
+- **42pal reads the output.** `--json` and `--stream` are read by [42pal](https://github.com/Blaeste/42pal)
+  (`"format": 1`, the contract of [libfterator](https://github.com/Blaeste/Libfterator)): a change there needs
+  a matching change in 42pal.
+- **The panel of the suites is shared.** `suites_panel` in `liner/cli/display.py` is drawn the same way by
+  42pal (`tester_panel` in `pal42/cli/display.py`), Pushterator and Printerator: change all of them together.
+- **Small, focused commits** in the [Conventional Commits](https://www.conventionalcommits.org/) format
+  (`feat`, `fix`, `docs`, `test`...), in English, whose subject is a full sentence that says the behavior. For
+  example: `fix(engine): a read() made to fail keeps failing, and a failed malloc reads on up to NULL`.
+- **One topic per pull request.**
+
+## Code of conduct
+
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

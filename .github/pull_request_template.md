@@ -13,4 +13,5 @@
 - [ ] If `--json` or `--stream` changed: the matching change in 42pal
 - [ ] If the panel of the suites changed: 42pal, Pushterator and Printerator too
 - [ ] If a text the user sees changed: its French in `liner/locales/fr.json`
-- [ ] Small commits in Conventional Commits, each a sentence that says the behavior
+- [ ] Small commits in Conventional Commits, each a sentence that says the behavior; one topic in this
+  pull request
