@@ -23,8 +23,8 @@ cd linerator
 - You need Python 3.10 or newer and `cc`. It runs on Linux and WSL. With norminette installed, the norm is
   checked too (it is skipped without it).
 - Nothing to install: the core (`liner/` outside `liner/cli/`) uses the standard library only, and the display
-  libraries are bundled in `vendor/`. Do not update or change `vendor/` in a pull request (see
-  [vendor/README.md](vendor/README.md)).
+  libraries are bundled in `vendor/`. `vendor/` is updated by the maintainer only, as
+  [vendor/README.md](vendor/README.md) describes: if something there needs a change, open an issue.
 
 ## Check your change
 

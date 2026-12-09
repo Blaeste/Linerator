@@ -14,9 +14,9 @@ vulnerability**), never in a public issue or a pull request. It may be written i
 
 In scope:
 
-- anything Linerator itself writes, deletes or runs outside the files it uses: its temporary folder
-  (`linerator-…` in the system's temporary folder, with the copy of the project, removed at the end),
-  `~/.42pal/settings.json` (the last project tested) and the file given to `--json`;
+- anything Linerator itself writes, deletes or runs outside the files it uses (its temporary folder
+  `linerator-…` in the system's temporary folder, with the copy of the project, removed at the end;
+  `~/.42pal/settings.json`, the last project tested; the file given to `--json`);
 - any change to the project you test: Linerator works on a copy and only reads the project.
 
 Out of scope: your own programs. Linerator builds and runs the project you give it, on your machine and with
