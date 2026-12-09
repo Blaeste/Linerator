@@ -148,3 +148,5 @@ The tests use a fake get_next_line that reads with stdio, which the subject forb
 handed in. No working get_next_line is in this repository. The interface uses textual and rich, copied
 into `vendor/` (see [vendor/README.md](vendor/README.md)); the core (`liner/` outside `cli/`) is standard
 library only. The plan, in French, is in [docs/plans/linerator.md](docs/plans/linerator.md).
+
+Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
