@@ -2,8 +2,21 @@
 # Launcher for Linerator: runs the liner package with the system python3.
 # Nothing to install: the libraries of the interface are in vendor/.
 
-# The folder of this script, even through a symlink (like ~/bin/linerator).
-ROOT=$(dirname -- "$(readlink -f -- "$0")")
+# The folder of this script, even through symlinks (like ~/bin/linerator):
+# readlink follows them one at a time, a relative one from the folder of its
+# link. Not readlink -f, which follows them all at once: macOS has it only
+# since 12.3.
+script=$0
+while [ -L "$script" ]; do
+	link=$(readlink -- "$script") || exit 1
+	case $link in
+		/*) script=$link ;;
+		*) script=$(dirname -- "$script")/$link ;;
+	esac
+done
+# As an absolute path, with no symlink left in it. CDPATH emptied: cd would
+# look for a relative folder in it first, and print it.
+ROOT=$(CDPATH= cd -P -- "$(dirname -- "$script")" && pwd -P) || exit 1
 
 # That folder first in PYTHONPATH: python3 finds the package from any folder,
 # and the program keeps running in the folder of the student.
