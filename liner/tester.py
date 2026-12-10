@@ -18,3 +18,13 @@ so that nothing imports in a circle:
 PROJECT = "get_next_line"
 # The line under the usage of --help.
 DESCRIPTION = "A tester of get_next_line."
+
+# What make builds at the root of the project: never copied (checks.Workspace). get_next_line has no Makefile.
+BUILT = ()
+# The file names that make a folder worth asking looks_like_project (find.iter_projects).
+MARKERS = ("get_next_line.c",)
+
+def looks_like_project(folder):
+	"""True when `folder` has get_next_line.c."""
+	from pathlib import Path
+	return (Path(folder) / "get_next_line.c").is_file()
