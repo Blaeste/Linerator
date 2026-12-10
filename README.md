@@ -137,7 +137,9 @@ Some cases come from other testers, with thanks:
 - [gnlTester](https://github.com/Tripouille/gnlTester) by Tripouille: the idea of the files of 41, 42 and
   43 chars, and of empty lines in turn (no code copied).
 
-The memory engine (`engine/alloc.c`, `engine/guard.c`) comes from libfterator.
+The memory engine (`engine/alloc.c`, `engine/guard.c`, `engine/lft_internal.h`): from the engine of libfterator
+(github.com/Blaeste/Libfterator), by the same author. Those files are copied as they are: the last section of
+`KIT.sha256` says from which commit.
 
 ## For contributors
 

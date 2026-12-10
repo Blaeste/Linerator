@@ -1,14 +1,13 @@
-/* From the engine of libfterator (github.com/Blaeste/Libfterator), by the same author. */
-/* Suivi mémoire : --wrap=malloc,free, registre des blocs, échecs simulés.
+/* Suivi mémoire : --wrap=malloc,free,calloc, registre des blocs, échecs simulés.
 ** Chaque bloc est collé à une page protégée, rempli d'un motif non nul, et
 ** devient inaccessible à sa libération. En mode réel (valgrind, ASan), le vrai
 ** malloc est utilisé et les adresses sont masquées dans le registre pour que
 ** valgrind voie les fuites comme perdues. */
+#include <errno.h>
 #include <stdint.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
-#include "linerator.h"
 #include "lft_internal.h"
 
 #define POISON 0xA5
@@ -325,6 +324,44 @@ void	*__wrap_malloc(size_t size)
 	return (block_new(size, LFT_R_BLOCK));
 }
 
+/* Seul ce que poison() a rempli est remis à zéro : le milieu d'un gros bloc
+** vient de mmap et vaut déjà zéro. Le vrai malloc, lui, ne met rien à zéro. */
+static void	zero(char *data, size_t size)
+{
+	if (g_real || size <= POISON_ALL)
+	{
+		memset(data, 0, size);
+		return ;
+	}
+	memset(data, 0, POISON_ENDS);
+	memset(data + size - POISON_ENDS, 0, POISON_ENDS);
+}
+
+/* gcc -O2 change un malloc suivi d'une mise à zéro (le ft_calloc de l'élève)
+** en un appel à calloc : ce bloc est compté, suivi et mis en échec comme ceux
+** de malloc. */
+void	*__wrap_calloc(size_t nmemb, size_t size)
+{
+	char	*data;
+
+	g_calls++;
+	if (g_fail_at != 0 && g_calls == g_fail_at)
+	{
+		g_injected = 1;
+		return (NULL);
+	}
+	if (size != 0 && nmemb > SIZE_MAX / size)
+	{
+		errno = ENOMEM;
+		return (NULL);
+	}
+	g_last_size = nmemb * size;
+	data = block_new(nmemb * size, LFT_R_BLOCK);
+	if (data != NULL)
+		zero(data, nmemb * size);
+	return (data);
+}
+
 void	__wrap_free(void *ptr)
 {
 	t_lft_region	*r;
@@ -365,12 +402,6 @@ void	*lft_alloc(size_t size)
 long	lft_malloc_calls(void)
 {
 	return (g_calls);
-}
-
-/* The malloc number `call` (counted from 1) returns NULL, once. */
-void	lft_fail_malloc_at(long call)
-{
-	g_fail_at = call;
 }
 
 size_t	lft_last_malloc_size(void)
@@ -449,4 +480,10 @@ int	lft_mf_injected(void)
 long	lft_mf_failed_malloc(void)
 {
 	return (g_injected ? g_fail_at : 0);
+}
+
+/* The malloc number `call` (counted from 1) returns NULL, once. */
+void	lft_fail_malloc_at(long call)
+{
+	g_fail_at = call;
 }

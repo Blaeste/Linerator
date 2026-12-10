@@ -1,4 +1,3 @@
-/* From the engine of libfterator (github.com/Blaeste/Libfterator), by the same author. */
 /* Buffers protégés pour les tests, et diagnostic des accès hors limites. */
 #define _GNU_SOURCE
 #include <signal.h>
@@ -6,7 +5,6 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <ucontext.h>
-#include "linerator.h"
 #include "lft_internal.h"
 
 #define ALT_STACK_SIZE (64 * 1024)
