@@ -2,73 +2,31 @@
 
 The project itself is never touched: everything happens in a copy, made
 without what a build leaves (.o, .a). Each check gives OK or KO; WARN (to
-look at) and SKIP (could not be checked) are not counted.
+look at) and SKIP (could not be checked) are not counted. The checks every
+tester has are in the kit's checks.py.
 """
 
 import os
 import re
 import shutil
 import subprocess
-import sys
-import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
+from liner.checks import (BUILTINS, FLAGS, KO, OK, SKIP, WARN, ProjectResult as KitResult, nm, norm, readme, symbol,
+	tail)
+# What the tests, the engine and the visualizer import from here.
+from liner.checks import Check, Workspace  # noqa: F401
 from liner.i18n import t
 
-OK, KO, WARN, SKIP = "OK", "KO", "WARN", "SKIP"
-FLAGS = ("-Wall", "-Wextra", "-Werror")
 MANDATORY = ("get_next_line.c", "get_next_line_utils.c", "get_next_line.h")
 BONUS = ("get_next_line_bonus.c", "get_next_line_utils_bonus.c", "get_next_line_bonus.h")
 PROTOTYPE = re.compile(r"\bchar\s*\*\s*get_next_line\s*\(\s*int(\s+\w+)?\s*\)\s*;")
 
 @dataclass
-class Check:
-	key: str
-	group: str
-	label: str
-	status: str
-	detail: str = ""
-
-@dataclass
-class ProjectResult:
+class ProjectResult(KitResult):
 	"""The checks; bonus is True when the bonus files are there and build."""
-	checks: list = field(default_factory=list)
 	bonus: bool = False
-	on_check: object = None
-
-	def add(self, key, group, label, status, detail=""):
-		check = Check(key, group, label, status, detail)
-		self.checks.append(check)
-		if self.on_check is not None:
-			self.on_check(check)
-		return check
-
-	def status(self, key):
-		return next((check.status for check in self.checks if check.key == key), None)
-
-def _tail(text, lines=12):
-	return "\n".join(text.strip().splitlines()[-lines:])
-
-class Workspace:
-	"""A copy of the project in a temporary folder; the tests build there too."""
-
-	def __init__(self, source):
-		self.source = Path(source).resolve()
-		self.root = Path(tempfile.mkdtemp(prefix="linerator-"))
-		self.path = self.root / (self.source.name or "project")
-
-		def ignore(folder, names):
-			return {name for name in names if name == ".git" or name.endswith((".o", ".a"))
-				or name.startswith("linerator")}
-
-		shutil.copytree(self.source, self.path, symlinks=True, ignore=ignore)
-
-	def has(self, name):
-		return (self.path / name).is_file()
-
-	def cleanup(self):
-		shutil.rmtree(self.root, ignore_errors=True)
 
 def _without_comments(code):
 	return re.sub(r"/\*.*?\*/|//[^\n]*", " ", code, flags=re.DOTALL)
@@ -87,7 +45,7 @@ def _compile(workspace, sources, out, buffer_size, cc="cc"):
 		except (OSError, subprocess.TimeoutExpired) as error:
 			return None, str(error)
 		if done.returncode != 0:
-			return None, _tail(done.stdout + done.stderr)
+			return None, tail(done.stdout + done.stderr)
 		objects.append(obj)
 	return objects, None
 
@@ -119,7 +77,7 @@ def check_project(workspace, norminette="norminette", on_check=None):
 		result.add("code.externals", code, t("Only read, malloc and free from the libc"), SKIP, reason)
 	_bonus(workspace, result)
 	_readme(workspace, result)
-	_norm(workspace, result, norminette)
+	norm(workspace, result, norminette)
 	return result
 
 def _header(workspace, result, name, key, group):
@@ -159,25 +117,12 @@ def _libft(workspace, result, group):
 	result.add("code.libft", group, label, KO if found else OK,
 		t("the subject forbids the libft: {files}", files=", ".join(sorted(set(found)))) if found else "")
 
-def _nm(*args):
-	"""The lines of nm, or None when it cannot run."""
-	try:
-		done = subprocess.run(["nm", *args], capture_output=True, text=True, errors="replace", timeout=60)
-	except (OSError, subprocess.TimeoutExpired):
-		return None
-	return done.stdout.splitlines() if done.returncode == 0 else None
-
-def _symbol(name):
-	"""A name of nm without its version (read@GLIBC_2.2.5) nor the _ macOS puts before it."""
-	name = name.split("@")[0]
-	return name[1:] if sys.platform == "darwin" and name.startswith("_") else name
-
 def _symbols(objects):
 	"""[(kind, name)] of the objects, or None."""
-	lines = _nm(*map(str, objects))
+	lines = nm(*map(str, objects))
 	if lines is None:
 		return None
-	return [(parts[-2], _symbol(parts[-1])) for parts in (line.split() for line in lines)
+	return [(parts[-2], symbol(parts[-1])) for parts in (line.split() for line in lines)
 		if len(parts) >= 2 and len(parts[-2]) == 1]
 
 def _data(symbols):
@@ -208,8 +153,6 @@ def _globals(objects, result, group):
 # What a program needs from the libc without asking for it, or what the compiler adds.
 RUNTIME = {"__stack_chk_fail", "__stack_chk_guard", "_GLOBAL_OFFSET_TABLE_", "__gmon_start__", "dyld_stub_binder"}
 ALLOWED = {"read", "malloc", "free"}
-# A compiler may turn a loop into one of these: a warning, not an error.
-BUILTINS = {"memset", "memcpy", "memmove", "memcmp", "strlen", "bzero"}
 
 def _externals(objects, result, key, group):
 	"""Only read, malloc and free: what the objects use without defining it."""
@@ -260,113 +203,12 @@ def _bonus(workspace, result):
 		_externals(objects, result, "bonus.externals", group)
 	result.bonus = not missing and result.status("bonus.build.with_buffer_size") == OK
 
-# The first line the README must have, with the logins.
-FIRST_LINE = re.compile(r"^(\*|_)This project has been created as part of the 42 curriculum by (?P<logins>[^*_]+?)\.?\1\.?\s*$")
-AI_WORDS = re.compile(r"\b(AI|IA|LLM|ChatGPT|GPT|Claude|Copilot|Gemini)\b|artificial intelligence|intelligence artificielle",
-	re.IGNORECASE)
-
-def _readme_sections(text):
-	"""[(title, content)] for the titles with # and the underlined ones."""
-	sections, title, body = [], None, []
-	lines = text.splitlines()
-	for number, line in enumerate(lines):
-		underlined = number + 1 < len(lines) and re.match(r"^\s*(=+|-+)\s*$", lines[number + 1]) and line.strip()
-		heading = re.match(r"^\s*#{1,6}\s+(.*)$", line)
-		if heading or underlined:
-			if title is not None:
-				sections.append((title, "\n".join(body)))
-			title, body = (heading.group(1) if heading else line).strip(), []
-		elif not re.match(r"^\s*(=+|-+)\s*$", line):
-			body.append(line)
-	if title is not None:
-		sections.append((title, "\n".join(body)))
-	return sections
-
 def _readme(workspace, result):
-	"""The README the subject asks for: its first line, its sections, AI, the algorithm."""
-	group = "README"
-	path = next((workspace.path / name for name in ("README.md", "readme.md", "Readme.md")
-		if (workspace.path / name).is_file()), None)
-	if path is None:
-		result.add("readme.exists", group, t("README.md at the root"), KO, t("no README.md"))
+	"""The README the subject asks for: what every subject asks (checks.readme), and the algorithm."""
+	text = readme(workspace, result)
+	if text is None:
 		return
-	result.add("readme.exists", group, t("README.md at the root"), OK)
-	text = path.read_text(encoding="utf-8", errors="replace")
-	first = FIRST_LINE.match(text.splitlines()[0] if text.strip() else "")
-	result.add("readme.first_line", group, t("First line in italics with the login"), OK if first else KO,
-		"" if first else t("expected: {line}", line="*This project has been created as part of the 42 curriculum by <login>.*"))
-	sections = _readme_sections(text)
-	titles = [title for title, _ in sections]
-	absent = [name for name, pattern in (("Description", r"description"), ("Instructions", r"instructions?"),
-		("Resources", r"res+ources?")) if not any(re.search(pattern, title, re.IGNORECASE) for title in titles)]
-	result.add("readme.sections", group, t("Sections Description, Instructions, Resources"), KO if absent else OK,
-		t("missing: {sections}", sections=", ".join(absent)) if absent else "")
-	resources = "\n".join(body for title, body in sections if re.search(r"res+ources?", title, re.IGNORECASE))
-	result.add("readme.ai", group, t("Use of AI said in Resources"), OK if AI_WORDS.search(resources) else WARN,
-		"" if AI_WORDS.search(resources) else t("the subject asks for which tasks and which parts AI was used"))
+	group = "README"
 	algorithm = re.search(r"algorithm|algorithme", text, re.IGNORECASE)
 	result.add("readme.algorithm", group, t("The algorithm explained"), OK if algorithm else WARN,
 		"" if algorithm else t("the subject asks for a detailed explanation and justification of the algorithm"))
-
-# What would make git read another repository than the one of the folder (set in a git hook, say).
-GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY")
-
-def _pushed(folder, depth=0):
-	"""The files git would push from `folder`, relative to it: tracked, or untracked and not ignored, with those
-	of its submodules; None when git cannot tell (no git, not in a repository, unsafe, nothing listed)."""
-	env = {key: value for key, value in os.environ.items() if key not in GIT_REDIRECTS}
-	env.update(LC_ALL="C", LANG="C", GIT_OPTIONAL_LOCKS="0")
-	try:
-		done = subprocess.run(["git", "-C", str(folder), "ls-files", "-co", "--exclude-standard", "-z", "--", "."],
-			capture_output=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
-	except (OSError, subprocess.TimeoutExpired):
-		return None
-	names = [os.fsdecode(name) for name in done.stdout.split(b"\0") if name]
-	if done.returncode != 0 or not names:
-		return None
-	files = []
-	for name in names:
-		path = folder / name
-		if name.endswith("/"):
-			# A repository inside, never added (a tester cloned there): git would not push its files.
-			continue
-		if path.is_dir() and not path.is_symlink():
-			# A submodule: its own files.
-			inner = _pushed(path, depth + 1) if depth < 8 else None
-			files += [f"{name}/{inner_name}" for inner_name in inner or ()]
-		else:
-			files.append(name)
-	return files
-
-def _norm(workspace, result, norminette):
-	group = t("Norm")
-	command = shutil.which(norminette) or (norminette if os.access(norminette, os.X_OK) else None)
-	if command is None:
-		result.add("norm", group, t("Norminette on the .c and .h files"), SKIP, t("norminette not found"))
-		return
-	# At 42 the norm is checked on the repository pushed: in a git repository, only what git would push.
-	pushed = _pushed(workspace.source)
-	if pushed is None:
-		label = t("Norminette on all the .c and .h files")
-		paths = (path.relative_to(workspace.path) for path in workspace.path.rglob("*"))
-	else:
-		label = t("Norminette on the .c and .h files git would push")
-		paths = (Path(name) for name in pushed)
-	# Only what was copied: never a file deleted since, nor a dot folder.
-	files = sorted({str(workspace.path / path) for path in paths if path.suffix in (".c", ".h")
-		and not any(part.startswith(".") for part in path.parts) and (workspace.path / path).is_file()})
-	if not files:
-		result.add("norm", group, label, SKIP, t("no file to check"))
-		return
-	try:
-		done = subprocess.run([command, *files], capture_output=True, text=True, errors="replace", timeout=120,
-			cwd=workspace.path)
-	except (OSError, subprocess.TimeoutExpired) as error:
-		result.add("norm", group, label, SKIP, t("cannot run it: {error}", error=error))
-		return
-	output = done.stdout.replace(str(workspace.path) + "/", "")
-	errors = [line for line in output.splitlines() if "Error" in line]
-	if done.returncode == 0 and not errors:
-		result.add("norm", group, label, OK)
-	else:
-		result.add("norm", group, label, KO, _tail("\n".join(errors) or output, 15))
