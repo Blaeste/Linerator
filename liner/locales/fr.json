@@ -175,5 +175,9 @@
  "the subject asks for cc, the Makefile uses {compilers}": "le sujet demande cc, le Makefile utilise {compilers}",
  "the subject asks for exactly 2 learners: {count} found": "le sujet demande exactement 2 étudiants : {count} trouvé(s)",
  "{count} .o file(s) left, like {file}": "{count} fichier(s) .o restant(s), comme {file}",
- "{name} still there": "{name} toujours là"
+ "{name} still there": "{name} toujours là",
+ "best {best} · average {average} · worst {worst}": "meilleur {best} · moyenne {average} · pire {worst}",
+ "not validated": "non validé",
+ "waiting…": "en attente…",
+ "{level} under {count} {unit}": "{level} sous {count} {unit}"
 }

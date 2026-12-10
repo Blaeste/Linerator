@@ -292,7 +292,7 @@ class VisualizerScreen(Screen):
 class VisualizerApp(App):
 	"""The visualizer alone, full screen: ./linerator <folder> --visualize. Esc leaves."""
 
-	CSS_PATH = "tui.tcss"
+	CSS_PATH = ["tui.tcss", "visualizer.tcss"]
 	ENABLE_COMMAND_PALETTE = False
 	TITLE = "linerator"
 	BINDINGS = [("ctrl+c", "quit", "Quit"), ("ctrl+q", "quit", "Quit")]

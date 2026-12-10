@@ -1,6 +1,9 @@
-/* The look of Linerator, the one of Pushterator: a dark background, rounded
+/* Kit file, the same in Pushterator, Linerator and Printerator: change it in Pushterator, then run tools/sync_kit.py.
+
+   The look of the tester, the one of 42pal: a dark background, rounded
    cards, violet for what matters. Small terminals (under 30 lines) get the
-   "-compact" class: the logo on one line, no tagline. */
+   "-compact" class: the logo on one line, no tagline. The look of the tool
+   of the tester is in its own file (tester.TOOL_CSS). */
 
 Screen {
 	background: #0f1117;
@@ -124,7 +127,7 @@ RunScreen {
 	scrollbar-size: 1 1;
 }
 
-#sizes {
+#suites {
 	width: 50;
 	height: 100%;
 	border: round #2a2f3a;
@@ -146,64 +149,6 @@ RunScreen {
 }
 
 #run-hints {
-	height: 1;
-	padding: 0 2;
-	color: #4b5563;
-}
-
-/* --- visualizer -------------------------------------------------------- */
-
-VisualizerScreen {
-	layout: vertical;
-}
-
-#viz-header {
-	height: 3;
-	padding: 0 2;
-	border: round #2a2f3a;
-	border-title-color: #a5b4fc;
-	border-title-style: bold;
-	background: #151821;
-}
-
-#viz-body {
-	height: 1fr;
-}
-
-#viz-left {
-	width: 1fr;
-	height: 100%;
-}
-
-#viz-file {
-	height: 1fr;
-	border: round #2a2f3a;
-	border-title-color: #a5b4fc;
-	border-title-style: bold;
-	background: #0f1117;
-	padding: 1 1;
-}
-
-#viz-steps {
-	height: 12;
-	border: round #2a2f3a;
-	border-title-color: #a5b4fc;
-	border-title-style: bold;
-	background: #0f1117;
-	padding: 1 1;
-}
-
-#viz-now {
-	width: 46;
-	height: 100%;
-	border: round #2a2f3a;
-	border-title-color: #a5b4fc;
-	border-title-style: bold;
-	background: #151821;
-	padding: 1 2;
-}
-
-#viz-hints {
 	height: 1;
 	padding: 0 2;
 	color: #4b5563;

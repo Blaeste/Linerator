@@ -14,7 +14,7 @@ so that nothing imports in a circle:
   engine (test_project): every tester has them, with that API.
 """
 
-from .i18n import t
+from .i18n import N_, t
 
 # The project of the subject, as the student names it.
 PROJECT = "get_next_line"
@@ -52,3 +52,43 @@ def notes(report):
 def json_extra(report):
 	"""What the JSON adds after "tests": nothing here."""
 	return {}
+
+# What the tests are doing, in the counter (the phase events of engine.test_project).
+PHASES = {
+	"lines": N_("lines, each BUFFER_SIZE"),
+	"limits": N_("lines around BUFFER_SIZE"),
+	"stdin": N_("standard input"),
+	"fds": N_("file descriptors"),
+	"read_errors": N_("read() fails"),
+	"malloc_failures": N_("malloc() fails"),
+	"read_little": N_("read as little as possible"),
+	"bonus": N_("several fds (bonus)"),
+	"info": N_("undefined cases"),
+}
+# The suites of benchmarks, drawn as bars: none here.
+BENCHMARKS = ()
+
+# The home screen of the full screen: under the logo, above the folder, and what the list of folders says.
+TAGLINE = N_("get_next_line tester")
+FOLDER_LABEL = N_("Folder of your get_next_line")
+LOOKING = N_("Looking for your get_next_line… {count} found")
+NOT_FOUND = N_("No get_next_line found: type its path, or browse from ~/.")
+IS_PROJECT = N_("✓ a get_next_line project: Enter tests it")
+
+# The tool the v key opens on a report: its hint at the bottom of the run screen, its binding, its look (in cli/).
+TOOL_HINT = N_("visualize")
+TOOL_BINDING = "Visualizer"
+TOOL_CSS = "visualizer.tcss"
+
+def tool_options(args):
+	"""What the tool needs from the command line, given to the full screen (TesterApp(**options)): its BUFFER_SIZE."""
+	return {"buffer_size": args.buffer_size}
+
+def open_tool(app, report):
+	"""v on a report: the visualizer of the reads, with the files of the copy tested, at the BUFFER_SIZE of --buffer-size."""
+	from .cli.visualizer import VisualizerScreen
+	workspace = getattr(report, "workspace", None)
+	if workspace is None or report.error is not None:
+		app.notify(t("The visualizer needs get_next_line to compile: run the tests first."), severity="warning")
+		return
+	app.push_screen(VisualizerScreen(workspace.path, workspace.root / "visualizer", app.tool.get("buffer_size", 8)))
