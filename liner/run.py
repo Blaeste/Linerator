@@ -137,8 +137,8 @@ def _exchange(process, data, deadline, limit, keep_errors=True):
 def _drain(outputs):
 	"""Read what is already in the pipes (a pipe holds 64 KB, 1 MB at most), never what comes after.
 
-	A run may hold many cases (Printerator's test program): what the cases before the one that printed too
-	much said is never lost (a leak is said after the counts of its case).
+	A run may hold many cases (a test program that runs them one after the other): what the cases before the
+	one that printed too much said is never lost (a leak is said after the counts of its case).
 	"""
 	for fd, output in outputs.items():
 		waiting = array.array("i", [0])

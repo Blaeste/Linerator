@@ -5,7 +5,7 @@ libfterator) and --stream.
 
 The JSON is written even when nothing could run. Its fields are those of
 libfterator, plus the operations and the level of a test when it has them,
-what tester.json_extra adds (Pushterator: the benchmarks, "bench"), and
+what tester.json_extra adds (the benchmarks of a tester that has some), and
 "suites": the name of each suite and the rows of the panel
 (names.suite_rows), so that 42pal shows them like the tester does. The
 notes are what tester.notes says besides the tests.
@@ -62,7 +62,7 @@ def check_dict(check):
 		"detail": check.detail}
 
 def test_dict(result):
-	"""A test for the JSON: its operations and its level only when it has them (Pushterator)."""
+	"""A test for the JSON: its operations and its level only when it has them (a run of a benchmark)."""
 	data = {"name": result.name, "status": result.status, "detail": result.detail, "ms": result.ms}
 	for key in ("ops", "level"):
 		if getattr(result, key, None) is not None:
