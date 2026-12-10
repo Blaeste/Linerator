@@ -1,6 +1,6 @@
 # vendor/
 
-Third-party libraries copied into the repository, so that Linerator runs on the
+Third-party libraries copied into the repository, so that the tester runs on the
 campus machines with nothing to install and no sudo.
 
 | Library | Version | License | Why |
@@ -17,12 +17,14 @@ content of the official wheel, without its `__pycache__`.
 Not copied, on purpose: `pygments` (5 MB, only for code highlighting) and
 `markdown-it-py` with its plugins (only for Markdown). `rich.syntax`,
 `rich.markdown` and textual's `Markdown` widget do not work without them,
-and Linerator does not use them.
+and the tester does not use them.
 
-Only `liner/cli/` uses these libraries: `liner/cli/__init__.py` puts this
-folder first in Python's path. The core (`liner/` outside `cli/`) stays
-standard library only. They are the same copies as in
-[42pal](https://github.com/Blaeste/42pal).
+Only the `cli/` folder of the package uses these libraries: its `__init__.py`
+puts this folder first in Python's path. The core (the package outside
+`cli/`) stays standard library only. They are the same copies as in
+[42pal](https://github.com/Blaeste/42pal), and in Pushterator, Linerator and
+Printerator: `vendor/` is part of their kit (KIT.sha256), updated in
+Pushterator, then copied into the others with its `tools/sync_kit.py`.
 
 ## Updating
 
