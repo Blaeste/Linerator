@@ -14,6 +14,8 @@ so that nothing imports in a circle:
   engine (test_project): every tester has them, with that API.
 """
 
+from .i18n import t
+
 # The project of the subject, as the student names it.
 PROJECT = "get_next_line"
 # The line under the usage of --help.
@@ -28,3 +30,25 @@ def looks_like_project(folder):
 	"""True when `folder` has get_next_line.c."""
 	from pathlib import Path
 	return (Path(folder) / "get_next_line.c").is_file()
+
+def failing_sizes(results):
+	"""The BUFFER_SIZE of the tests of the lines that fail, in order: ["1", "10000000"]."""
+	sizes = []
+	for result in results:
+		if result.bad and result.suite.startswith("buffer_"):
+			size = result.suite[len("buffer_"):]
+			if size not in sizes:
+				sizes.append(size)
+	return sizes
+
+def notes(report):
+	"""What the report says besides the tests, in the JSON and at the end of the report: the BUFFER_SIZE that fail."""
+	sizes = failing_sizes(report.results)
+	if not sizes:
+		return []
+	names = [t("by default") if size == "default" else size for size in sizes]
+	return [t("The lines fail with BUFFER_SIZE: {sizes}", sizes=", ".join(names))]
+
+def json_extra(report):
+	"""What the JSON adds after "tests": nothing here."""
+	return {}

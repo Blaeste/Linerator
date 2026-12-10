@@ -11,7 +11,7 @@ from rich.text import Text
 
 from liner.i18n import N_, t
 from liner.names import suite_name
-from liner.report import notes
+from liner.tester import notes
 
 # The style of each status; any other one (FAIL, CRASH, LEAK...) is a failure.
 STYLES = {"OK": "green", "PASS": "green", "KO": "red", "WARN": "yellow", "SKIP": "dim", "INFO": "cyan"}
