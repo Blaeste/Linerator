@@ -1,4 +1,6 @@
-"""The ./linerator launcher on older systems: an older python3 is told plainly, and readlink -f is not needed.
+"""Kit file, renamed for each tester: change it where KIT.sha256 says the kit comes from, then run tools/sync_kit.py.
+
+The ./linerator launcher on older systems: an older python3 is told plainly, and readlink -f is not needed.
 
 macOS's own python3 (Xcode tools) is 3.9, and its readlink has no -f before
 macOS 12.3. Neither is on this machine: a python3 and a readlink first in
@@ -90,14 +92,15 @@ class TestAnOlderPython(unittest.TestCase):
 		for path in (MAIN, ROOT / "liner" / "__init__.py"):
 			ast.parse(path.read_text(encoding="utf-8"), str(path), feature_version=(3, 6))
 
-	def test_only_sys_is_imported_before_the_check(self):
+	def test_only_sys_and_the_title_are_imported_before_the_check(self):
+		"""TITLE comes from liner/__init__.py, which Python imports first anyway (and parses on 3.6)."""
 		imported = []
 		for node in ast.parse(MAIN.read_text(encoding="utf-8")).body:
 			if isinstance(node, ast.If):
 				break
 			if isinstance(node, (ast.Import, ast.ImportFrom)):
 				imported += [alias.name for alias in node.names]
-		self.assertEqual(imported, ["sys"])
+		self.assertEqual(imported, ["sys", "TITLE"])
 
 	def test_the_launcher_says_it_in_one_line(self):
 		done = run([LAUNCHER, "--version"], self.tmp, first_in_path(self.old))

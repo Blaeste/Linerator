@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from liner import __version__, i18n
+from liner import NAME, __version__, i18n, tester
 from liner.suite import STEPS
 
 # Where 42pal keeps its settings: Linerator speaks the language chosen there.
@@ -28,9 +28,9 @@ def positive_size(text):
 	return size
 
 def parse_args(argv):
-	parser = argparse.ArgumentParser(prog="linerator", description="A tester of get_next_line.")
-	parser.add_argument("folder", nargs="?", help="the folder of the get_next_line project (asked when not given)")
-	parser.add_argument("--version", action="version", version=f"linerator {__version__}")
+	parser = argparse.ArgumentParser(prog=NAME, description=tester.DESCRIPTION)
+	parser.add_argument("folder", nargs="?", help=f"the folder of the {tester.PROJECT} project (asked when not given)")
+	parser.add_argument("--version", action="version", version=f"{NAME} {__version__}")
 	parser.add_argument("--plain", action="store_true", help="the report line by line, instead of the full screen")
 	parser.add_argument("--no-color", action="store_true", help="no colors")
 	parser.add_argument("--json", metavar="FILE", help="write the results in JSON")
