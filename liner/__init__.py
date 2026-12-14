@@ -7,7 +7,7 @@ full screen. Many of its files are the same in Pushterator and Printerator
 (the kit): what they need to know about Linerator is in tester.py.
 """
 
-__version__ = "1.1.5"
+__version__ = "1.1.6"
 # The command, the key in the JSON and in the settings of 42pal; the name in a sentence.
 NAME = "linerator"
 TITLE = "Linerator"
