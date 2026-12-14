@@ -4,6 +4,7 @@ The checks of the kit on the Makefile: the second make builds nothing, and readi
 nothing in the copy.
 """
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -128,6 +129,68 @@ class TestTheMakefile(unittest.TestCase):
 			with self.assertRaises(error), mock.patch("shutil.copystat", side_effect=error):
 				workspace.dry_run("all")
 			self.assertEqual(self.files(workspace), before)
+
+	def read_only(self, folder):
+		"""A folder with a file inside, where nothing can be written, made as it was when the test ends."""
+		folder.mkdir()
+		(folder / "file").write_text("a")
+		folder.chmod(0o555)
+		self.addCleanup(folder.chmod, 0o755)
+
+	def test_read_only_folders_are_removed_too(self):
+		"""One of the project, with another inside, and one that make leaves so."""
+		self.read_only(self.project / "docs")
+		(self.project / "docs").chmod(0o755)
+		self.read_only(self.project / "docs" / "inside")
+		(self.project / "docs").chmod(0o555)
+		workspace = self.workspace("cache:\n\tmkdir cache && touch cache/file && chmod 555 cache\n", first=("cache", ""))
+		before = self.files(workspace)
+		for clean in (False, True):
+			with workspace.scratch(clean) as scratch:
+				self.assertEqual([oct((scratch.path / name).stat().st_mode & 0o777) for name in ("docs", "docs/inside", "cache")],
+					["0o555"] * 3)
+				self.assertTrue((scratch.path / "cache" / "file").is_file())
+			self.assertEqual(self.files(workspace), before)
+		self.assertEqual(self.relink(workspace), {"make.cc": "OK", "make.flags": "OK", "make.relink": "OK"})
+		workspace.cleanup()
+		self.assertFalse(workspace.root.exists())
+
+	def test_what_a_link_points_to_is_never_changed(self):
+		"""It may be a real folder of the student, read-only or not."""
+		outside = self.project.parent / "outside"
+		self.read_only(outside)
+		(self.project / "docs").symlink_to(outside)
+		(self.project / "file").symlink_to(outside / "file")
+		workspace = self.workspace("cache:\n\tmkdir cache && ln -s $(shell cd docs && pwd -P) cache/link && chmod 555 cache\n",
+			first=("cache", ""))
+		with workspace.scratch() as scratch:
+			self.assertEqual([(scratch.path / link).resolve() for link in ("docs", "cache/link")], [outside.resolve()] * 2)
+		workspace.cleanup()
+		self.assertFalse(workspace.root.exists())
+		self.assertEqual(oct(outside.stat().st_mode & 0o777), "0o555")
+		self.assertEqual((outside / "file").read_text(), "a")
+
+	def test_what_cannot_be_copied_is_left_out_of_a_scratch_copy(self):
+		workspace = self.workspace("pipe:\n\tmkfifo pipe\n", first=("pipe", ""))
+		if os.geteuid() != 0:
+			# Nothing is forbidden to root.
+			(workspace.path / "secret").touch(0o000)
+			(workspace.path / "closed").mkdir(0o000)
+		for clean in (False, True):
+			with workspace.scratch(clean) as scratch:
+				self.assertEqual(sorted(path.name for path in scratch.path.iterdir() if path.suffix != ".o"),
+					["Makefile", "main.c", "program"])
+		self.assertEqual(self.relink(workspace), {"make.cc": "OK", "make.flags": "OK", "make.relink": "OK"})
+		workspace.cleanup()
+		self.assertFalse(workspace.root.exists())
+
+	def test_a_dry_run_names_the_folders_of_the_copy(self):
+		"""Not those of the scratch copy, that is no longer there."""
+		workspace = self.workspace("library:\n\t@echo $(CURDIR)/libft\n")
+		status, output = workspace.dry_run("library")
+		self.assertEqual(status, 0)
+		self.assertIn(f"echo {workspace.path.resolve()}/libft\n", output)
+		self.assertNotIn("scratch", output)
 
 	def test_no_scratch_copy_is_a_skip_not_a_crash(self):
 		workspace = self.workspace()

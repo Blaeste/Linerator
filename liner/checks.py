@@ -15,10 +15,11 @@ import copy
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -57,8 +58,8 @@ class ProjectResult:
 def tail(text, lines=12):
 	return "\n".join(text.strip().splitlines()[-lines:])
 
-def copy_sources(source, path):
-	"""Copy the project `source` to `path`, without what make builds, so that make starts from nothing there.
+def _built(source):
+	"""What shutil.copytree must ignore to copy the project `source` without what make builds.
 
 	Never copied: .git, the .o and .a files, what starts with the name of the
 	tester, and at the root what make builds (tester.BUILT).
@@ -72,10 +73,38 @@ def copy_sources(source, path):
 			skipped |= {name for name in names if name in tester.BUILT}
 		return skipped
 
-	shutil.copytree(source, path, symlinks=True, ignore=ignore)
+	return ignore
+
+def _unreadable(folder, names):
+	"""What shutil.copytree must ignore because it cannot copy it: a named pipe, a socket, what only others can read."""
+	skipped = set()
+	for name in names:
+		path = os.path.join(folder, name)
+		mode = os.lstat(path).st_mode
+		if stat.S_ISDIR(mode):
+			readable = os.access(path, os.R_OK | os.X_OK)
+		else:
+			readable = stat.S_ISLNK(mode) or stat.S_ISREG(mode) and os.access(path, os.R_OK)
+		if not readable:
+			skipped.add(name)
+	return skipped
+
+def _remove(root):
+	"""Remove the folder `root`, and the read-only folders in it, that rmtree alone leaves with their files.
+
+	A link is removed, but what it points to is not touched: it may be a real
+	folder of the student.
+	"""
+	for folder, names, _ in os.walk(root):
+		for path in (os.path.join(folder, name) for name in names):
+			# os.walk names the links to a folder too, and chmod would follow them.
+			if not os.path.islink(path):
+				with suppress(OSError):
+					os.chmod(path, 0o700)
+	shutil.rmtree(root, ignore_errors=True)
 
 class Workspace:
-	"""A copy of the project in a temporary folder (copy_sources); the tests may build there too."""
+	"""A copy of the project in a temporary folder, without what make builds; the tests may build there too."""
 
 	def __init__(self, source):
 		self.source = Path(source).resolve()
@@ -83,25 +112,27 @@ class Workspace:
 		self.path = self.root / (self.source.name or "project")
 		# What dry_run() found, by arguments.
 		self.dry_runs = {}
-		copy_sources(self.source, self.path)
+		shutil.copytree(self.source, self.path, symlinks=True, ignore=_built(self.source))
 
 	@contextmanager
 	def scratch(self, clean=False):
 		"""A throwaway copy of the copy, a Workspace, then removed: the same files and dates, or with `clean` without
-		what make builds (copy_sources).
+		what make builds.
 
 		What make does there changes neither the files of the copy nor their
-		dates. It is always at the same place, in the folder of this workspace:
-		cleanup() would remove it too. OSError when it cannot be made.
+		dates. What cannot be copied is left out. It is in the folder of this
+		workspace: cleanup() would remove it too. OSError when it cannot be made.
 		"""
+		built = _built(self.path)
+
+		def ignore(folder, names):
+			return _unreadable(folder, names) | (built(folder, names) if clean else set())
+
 		scratch = copy.copy(self)
-		scratch.root = self.root / f"{self.path.name}.scratch"
+		scratch.root = Path(tempfile.mkdtemp(prefix="scratch-", dir=self.root))
 		scratch.path = scratch.root / self.path.name
 		try:
-			if clean:
-				copy_sources(self.path, scratch.path)
-			else:
-				shutil.copytree(self.path, scratch.path, symlinks=True)
+			shutil.copytree(self.path, scratch.path, symlinks=True, ignore=ignore)
 			yield scratch
 		finally:
 			scratch.cleanup()
@@ -111,12 +142,16 @@ class Workspace:
 
 		In a scratch copy: even with -n, make runs the commands of the files a
 		Makefile includes (the .d), of $(shell) and of the lines with a +. The
-		answer is kept, for the checks that ask the same thing.
+		answer names the folders of this copy, as if make had run here, and is
+		kept, for the checks that ask the same thing.
 		"""
 		if args not in self.dry_runs:
 			try:
 				with self.scratch() as scratch:
-					self.dry_runs[args] = scratch.make("-n", "-B", *args)
+					status, output = scratch.make("-n", "-B", *args)
+					# make says the real folder, when the temporary one is behind a link (on a Mac).
+					output = output.replace(str(scratch.path.resolve()), str(self.path.resolve()))
+					self.dry_runs[args] = status, output.replace(str(scratch.path), str(self.path))
 			except OSError as error:
 				self.dry_runs[args] = 1, str(error)
 		return self.dry_runs[args]
@@ -162,7 +197,7 @@ class Workspace:
 			return None
 
 	def cleanup(self):
-		shutil.rmtree(self.root, ignore_errors=True)
+		_remove(self.root)
 
 def makefile(workspace):
 	"""The Makefile without its comments, or None."""
