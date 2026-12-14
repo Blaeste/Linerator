@@ -137,7 +137,9 @@ Some cases come from other testers, with thanks:
 - [gnlTester](https://github.com/Tripouille/gnlTester) by Tripouille: the idea of the files of 41, 42 and
   43 chars, and of empty lines in turn (no code copied).
 
-The memory engine (`engine/alloc.c`, `engine/guard.c`) comes from libfterator.
+The memory engine (`engine/alloc.c`, `engine/guard.c`, `engine/lft_internal.h`): from the engine of libfterator
+(github.com/Blaeste/Libfterator), by the same author. Those files are copied as they are: the last section of
+`KIT.sha256` says from which commit.
 
 ## For contributors
 
@@ -148,7 +150,9 @@ python3 -m unittest
 The tests use a fake get_next_line that reads with stdio, which the subject forbids, so it can never be
 handed in. No working get_next_line is in this repository. The interface uses textual and rich, copied
 into `vendor/` (see [vendor/README.md](vendor/README.md)); the core (`liner/` outside `cli/`) is standard
-library only. The plan, in French, is in [docs/plans/linerator.md](docs/plans/linerator.md).
+library only. Many files are shared with Pushterator and Printerator, the testers of push_swap and ft_printf:
+that kit is listed in `KIT.sha256`, and is changed in Pushterator (CONTRIBUTING.md says how). The plan, in
+French, is in [docs/plans/linerator.md](docs/plans/linerator.md).
 
 Before a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md).
 

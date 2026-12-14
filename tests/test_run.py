@@ -119,7 +119,8 @@ class TestRunProgram(unittest.TestCase):
 		self.assertEqual(run.too_long, LIMIT)
 		self.assertFalse(run.timed_out)
 		self.assertIsNone(run.signal)
-		self.assertLessEqual(len(run.stdout), LIMIT + 1)
+		# And what was already in the pipe: 1 MB at most.
+		self.assertLessEqual(len(run.stdout), LIMIT + 1 + (1 << 20))
 		self.assertTrue(run.stdout.startswith(b"ra\nra\n"))
 		(pid,) = self.pids("pids", 1)
 		self.assertFalse(alive(pid))

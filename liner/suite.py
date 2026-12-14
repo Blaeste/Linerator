@@ -17,9 +17,9 @@ from liner.i18n import language, t
 from liner.judge import (Result, judge_closed, judge_info, judge_lines, judge_malloc_failure, judge_multi,
 	judge_null, judge_read_error, judge_read_little, judge_reopen, parse)
 from liner.run import run_program
+from liner.tester import STEPS
 
 BUFFER_SIZES = (1, 2, 3, 5, 10, 42, 100, 1000, 9999, 10000000, None)
-STEPS = ("lines", "limits", "stdin", "fds", "read_errors", "malloc_failures", "read_little", "bonus", "info")
 # Lines around BUFFER_SIZE (from the testers of francinette, fsoares, MIT; and the files 41, 42, 43 of gnlTester).
 # What comes from francinette, and its license: THIRD_PARTY_NOTICES.md.
 LIMIT_SIZES = (10, 42)

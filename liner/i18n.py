@@ -1,9 +1,13 @@
-"""The languages of Linerator: each text in the language chosen.
+"""Kit file, the same in Pushterator, Linerator and Printerator: change it in Pushterator, then run tools/sync_kit.py.
+
+The languages of the tester: each text in the language chosen.
 
 In the code, a text to translate is t("English text {field}", field=value).
-liner/locales/<code>.json maps each English text to its translation, with
+<package>/locales/<code>.json maps each English text to its translation, with
 "_name": the name of the language in itself, for the menu. English needs
-no file: it is the key. A text a catalog lacks, or gets wrong, stays in
+no file: it is the key. The texts of the kit are translated once for the
+three testers, in <package>/locales/kit/<code>.json: the tester's own
+catalog comes first, and may give its own translation of a text of the kit. A text a catalog lacks, or gets wrong, stays in
 English: nothing breaks, and the tests say what is missing.
 Adding a language is adding its file, like in 42pal. Like the
 rest of the core, this module never prints.
@@ -45,6 +49,8 @@ def set_language(code, folder=None):
 	data = _read(folder / f"{code}.json") if code != DEFAULT else None
 	if data is None:
 		code, data = DEFAULT, {}
+	else:
+		data = {**(_read(folder / "kit" / f"{code}.json") or {}), **data}
 	_language = code
 	# The texts only: "_name" and the other keys starting with _ are about the file.
 	_catalog = {key: value for key, value in data.items()

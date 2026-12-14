@@ -1,0 +1,57 @@
+/* The look of the visualizer of Linerator, after tui.tcss (tester.TOOL_CSS). */
+
+VisualizerScreen {
+	layout: vertical;
+}
+
+#viz-header {
+	height: 3;
+	padding: 0 2;
+	border: round #2a2f3a;
+	border-title-color: #a5b4fc;
+	border-title-style: bold;
+	background: #151821;
+}
+
+#viz-body {
+	height: 1fr;
+}
+
+#viz-left {
+	width: 1fr;
+	height: 100%;
+}
+
+#viz-file {
+	height: 1fr;
+	border: round #2a2f3a;
+	border-title-color: #a5b4fc;
+	border-title-style: bold;
+	background: #0f1117;
+	padding: 1 1;
+}
+
+#viz-steps {
+	height: 12;
+	border: round #2a2f3a;
+	border-title-color: #a5b4fc;
+	border-title-style: bold;
+	background: #0f1117;
+	padding: 1 1;
+}
+
+#viz-now {
+	width: 46;
+	height: 100%;
+	border: round #2a2f3a;
+	border-title-color: #a5b4fc;
+	border-title-style: bold;
+	background: #151821;
+	padding: 1 2;
+}
+
+#viz-hints {
+	height: 1;
+	padding: 0 2;
+	color: #4b5563;
+}

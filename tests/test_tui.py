@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 import liner.cli  # noqa: F401  (puts vendor/ in Python's path)
-from liner.cli.tui import HomeScreen, LineratorApp, RunScreen
+from liner.cli.tui import HomeScreen, RunScreen, TesterApp
 from liner.engine import Report
 from liner.judge import Result
 from liner.project import Check
@@ -41,7 +41,7 @@ class TuiTestCase(unittest.TestCase):
 		self.settings = self.folder / "settings.json"
 
 	def app(self, folder=None, run=None, options=OPTIONS):
-		app = LineratorApp(options, folder=folder, projects_root=self.folder, settings=self.settings, run=run)
+		app = TesterApp(options, folder=folder, projects_root=self.folder, settings=self.settings, run=run)
 		app.animation_level = "none"
 		return app
 
@@ -97,7 +97,8 @@ class TestTheRun(TuiTestCase):
 			self.assertIn("file descriptors", text)
 			self.assertIn("The prototype of get_next_line", text)
 			self.assertIn("✗ KO", rendered(run.query_one("#header")))
-			self.assertIn("The other tests", rendered(run.query_one("#sizes")))
+			self.assertEqual(run.query_one("#header").border_title, " 42pal · linerator ")
+			self.assertIn("The other tests", rendered(run.query_one("#suites")))
 
 	@screen_test
 	async def test_a_folder_given_runs_at_once_and_is_kept(self):
@@ -152,7 +153,7 @@ class TestLive(TuiTestCase):
 			self.assertIn("1 block left", text)
 			# The failure live with the name of its suite, like 42pal shows it.
 			self.assertIn("BUFFER_SIZE=1 · long_line", text)
-			self.assertIn("1/2", rendered(screen.query_one("#sizes")))
+			self.assertIn("1/2", rendered(screen.query_one("#suites")))
 			self.assertTrue(screen.busy)
 			release.set()
 			await self.wait_report(pilot)
@@ -206,17 +207,17 @@ class TestThePanel(unittest.TestCase):
 		return [str(span.style) for span in text.spans if text.plain[span.start:span.end] == "■" * (span.end - span.start)]
 
 	def test_a_cell_a_test(self):
-		from liner.cli.display import BAD, GOOD, WAITING, suites_panel
+		from liner.cli.display import CELL_BAD, CELL_GOOD, CELL_WAITING, suites_panel
 		rows = [{"key": "buffer_1", "name": "BUFFER_SIZE=1", "group": "BUFFER_SIZE", "label": "1", "tests": 4}]
-		text = suites_panel(rows, {"buffer_1": [True, False]})
+		text = suites_panel(rows, {"buffer_1": [(True, None), (False, None)]})
 		self.assertEqual(text.plain, "BUFFER_SIZE\n 1 ■■■■ 1/2")
-		self.assertEqual(self.styles(text), [GOOD, BAD, WAITING, WAITING])
+		self.assertEqual(self.styles(text), [CELL_GOOD, CELL_BAD, CELL_WAITING, CELL_WAITING])
 
 	def test_more_tests_than_room_and_a_long_label(self):
 		from liner.cli.display import suites_panel
 		rows = [{"key": "a", "name": "a", "group": "The other tests", "label": "read as little as possible, really",
 			"tests": 100}]
-		text = suites_panel(rows, {"a": [True] * 100}, width=44)
+		text = suites_panel(rows, {"a": [(True, None)] * 100}, width=44)
 		line = text.plain.splitlines()[1]
 		self.assertLessEqual(len(line), 44)
 		self.assertIn("…", line)

@@ -8,7 +8,8 @@ import unittest
 from pathlib import Path
 
 from liner.engine import test_project
-from liner.report import Stream, failing_sizes, to_dict
+from liner.report import Stream, to_dict
+from liner.tester import failing_sizes
 from tests.fakes import make_project
 from tests.test_project import GOOD_README
 
