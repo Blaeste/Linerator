@@ -170,19 +170,28 @@ class TestTheMakefile(unittest.TestCase):
 		self.assertEqual(oct(outside.stat().st_mode & 0o777), "0o555")
 		self.assertEqual((outside / "file").read_text(), "a")
 
-	def test_what_cannot_be_copied_is_left_out_of_a_scratch_copy(self):
-		workspace = self.workspace("pipe:\n\tmkfifo pipe\n", first=("pipe", ""))
-		if os.geteuid() != 0:
-			# Nothing is forbidden to root.
-			(workspace.path / "secret").touch(0o000)
-			(workspace.path / "closed").mkdir(0o000)
-		for clean in (False, True):
-			with workspace.scratch(clean) as scratch:
-				self.assertEqual(sorted(path.name for path in scratch.path.iterdir() if path.suffix != ".o"),
-					["Makefile", "main.c", "program"])
-		self.assertEqual(self.relink(workspace), {"make.cc": "OK", "make.flags": "OK", "make.relink": "OK"})
-		workspace.cleanup()
-		self.assertFalse(workspace.root.exists())
+	def test_make_is_read_in_the_copy_itself_when_something_there_cannot_be_copied(self):
+		"""Never in a scratch copy without it: make would stop there, before the commands that come after."""
+		for name, leaves in (("pipe", "mkfifo pipe"), ("secret", "touch secret && chmod 000 secret"),
+			("closed", "mkdir closed && chmod 000 closed")):
+			for flags, status in (("-Wall -Wextra -Werror", "OK"), ("", "KO")):
+				with self.subTest(name, flags=flags):
+					if name != "pipe" and os.geteuid() == 0:
+						self.skipTest("nothing is forbidden to root")
+					workspace = self.workspace(f"{name}:\n\t{leaves}\nlast.o: main.c\n\tcc {flags} -c main.c -o last.o\n",
+						first=(name, f"{name} last.o"))
+					for clean in (False, True):
+						with self.assertRaises(OSError), workspace.scratch(clean):
+							pass
+					self.assertEqual(self.relink(workspace), {"make.cc": "OK", "make.flags": status, "make.relink": "OK"})
+					self.assertEqual([path.name for path in workspace.root.iterdir()], ["project"])
+					workspace.cleanup()
+					self.assertFalse(workspace.root.exists())
+
+	def test_make_is_read_in_the_copy_itself_when_there_is_no_room_for_another(self):
+		workspace = self.workspace()
+		with mock.patch("shutil.copytree", side_effect=OSError("No space left on device")):
+			self.assertEqual(self.relink(workspace), {"make.cc": "OK", "make.flags": "OK", "make.relink": "OK"})
 
 	def test_a_dry_run_names_the_folders_of_the_copy(self):
 		"""Not those of the scratch copy, that is no longer there."""
@@ -191,11 +200,6 @@ class TestTheMakefile(unittest.TestCase):
 		self.assertEqual(status, 0)
 		self.assertIn(f"echo {workspace.path.resolve()}/libft\n", output)
 		self.assertNotIn("scratch", output)
-
-	def test_no_scratch_copy_is_a_skip_not_a_crash(self):
-		workspace = self.workspace()
-		with mock.patch("shutil.copytree", side_effect=OSError("No space left on device")):
-			self.assertEqual(self.relink(workspace), {"make.cc": "SKIP", "make.flags": "SKIP", "make.relink": "OK"})
 
 if __name__ == "__main__":
 	unittest.main()

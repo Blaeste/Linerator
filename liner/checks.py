@@ -15,7 +15,6 @@ import copy
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -75,20 +74,6 @@ def _built(source):
 
 	return ignore
 
-def _unreadable(folder, names):
-	"""What shutil.copytree must ignore because it cannot copy it: a named pipe, a socket, what only others can read."""
-	skipped = set()
-	for name in names:
-		path = os.path.join(folder, name)
-		mode = os.lstat(path).st_mode
-		if stat.S_ISDIR(mode):
-			readable = os.access(path, os.R_OK | os.X_OK)
-		else:
-			readable = stat.S_ISLNK(mode) or stat.S_ISREG(mode) and os.access(path, os.R_OK)
-		if not readable:
-			skipped.add(name)
-	return skipped
-
 def _remove(root):
 	"""Remove the folder `root`, and the read-only folders in it, that rmtree alone leaves with their files.
 
@@ -120,19 +105,15 @@ class Workspace:
 		what make builds.
 
 		What make does there changes neither the files of the copy nor their
-		dates. What cannot be copied is left out. It is in the folder of this
-		workspace: cleanup() would remove it too. OSError when it cannot be made.
+		dates. It is in the folder of this workspace: cleanup() would remove it
+		too. OSError when it cannot be made whole: no room left, or make left a
+		named pipe or a file nobody can read.
 		"""
-		built = _built(self.path)
-
-		def ignore(folder, names):
-			return _unreadable(folder, names) | (built(folder, names) if clean else set())
-
 		scratch = copy.copy(self)
 		scratch.root = Path(tempfile.mkdtemp(prefix="scratch-", dir=self.root))
 		scratch.path = scratch.root / self.path.name
 		try:
-			shutil.copytree(self.path, scratch.path, symlinks=True, ignore=ignore)
+			shutil.copytree(self.path, scratch.path, symlinks=True, ignore=_built(self.path) if clean else None)
 			yield scratch
 		finally:
 			scratch.cleanup()
@@ -143,7 +124,8 @@ class Workspace:
 		In a scratch copy: even with -n, make runs the commands of the files a
 		Makefile includes (the .d), of $(shell) and of the lines with a +. The
 		answer names the folders of this copy, as if make had run here, and is
-		kept, for the checks that ask the same thing.
+		kept, for the checks that ask the same thing. When there can be no
+		scratch copy, make runs here.
 		"""
 		if args not in self.dry_runs:
 			try:
@@ -152,8 +134,8 @@ class Workspace:
 					# make says the real folder, when the temporary one is behind a link (on a Mac).
 					output = output.replace(str(scratch.path.resolve()), str(self.path.resolve()))
 					self.dry_runs[args] = status, output.replace(str(scratch.path), str(self.path))
-			except OSError as error:
-				self.dry_runs[args] = 1, str(error)
+			except OSError:
+				self.dry_runs[args] = self.make("-n", "-B", *args)
 		return self.dry_runs[args]
 
 	def make(self, *args, timeout=300):
